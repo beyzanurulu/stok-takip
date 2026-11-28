@@ -1,107 +1,95 @@
-## Stock Management Frontend (React + Vite)
+# Stock Management System (FLO Internship Project)
 
-This repository hosts the frontend of a full‑stack Stock Management system developed for the FLO Online Internship program. It delivers a modern dashboard, advanced filtering, product CRUD, and a clean integration with a live backend API.
+A full-stack stock management system built during the FLO Online Internship program. Store staff can track products, see low and out-of-stock items, update stock and manage the product catalog through a dashboard.
 
-Demo (Vercel): add your deployed URL
-Backend base URL: https://stokyonetim.xyz
+```
+stok-takip/
+├── backend/    Spring Boot REST API (Java 17, PostgreSQL, JWT auth)
+└── frontend/   React + Vite dashboard
+```
 
+## Tech Stack
 
-### Features
-- Dashboard: total SKUs, total stock, low/out-of-stock, total value (sales-price based)
-- Clickable “Low Stock” stat opens a modal listing critical/out-of-stock items
-- Category-based stock distribution chart (Recharts)
-- Products page with search, filters, server-side pagination (25 per page), and admin-only delete
-- Stock Update page: all product fields are editable (name, sku, rop, size, color, gender, price, isForKids, category, stock)
-- Add Product page (full page) with validation
-- Debounced search suggestions by SKU/name
-- CSV export
-- ErrorBoundary for graceful UI error handling
+| Part | Stack |
+|---|---|
+| Backend | Java 17, Spring Boot 2.7, Spring Data JPA, Spring Security, JWT (jjwt), Bean Validation, Lombok |
+| Database | PostgreSQL |
+| Frontend | React 19, Vite, Recharts, Lucide Icons, plain CSS |
+| Deployment | Frontend on Vercel, backend at `https://stokyonetim.xyz` |
 
+## Features
 
-### Tech Stack
-- React 18 + Vite
-- Fetch API for data operations (GET, POST, PUT, DELETE, PATCH)
-- Recharts (charts), Lucide Icons (icons)
-- Vanilla CSS with responsive grid/flex layout (no CSS frameworks)
+- **Auth:** register and login with JWT. Passwords are hashed with BCrypt. The API is stateless; every request except `/auth/**` needs a token.
+- **Roles:** `ADMIN`, `MANAGER`, `PERSONNEL`. All roles can view products. `ADMIN` and `MANAGER` can create categories and list users. Only `ADMIN` can delete products and users.
+- **Products:** create, list (paginated), view, update and delete. Each product has name, description, SKU, stock, reorder point (ROP), size, color, gender, price, kids flag and category.
+- **Stock views:** total stock and low-stock list (stock at or below ROP) come from the backend.
+- **Dashboard:** total SKUs, total stock, low/out-of-stock counts, total value and a category-based stock chart.
+- **Products page:** search, filters, server-side pagination, debounced search suggestions and CSV export.
 
-### Project Structure (high-level)
-- Pages: `DashboardPage`, `ProductsPage`, `StockUpdatePage`, `SettingsPage`, `AddProductPage`, `Login`
-- Components: `Card`, `Stat`, `Modal`, `FilterBar`, `QuickActions`, `CategoryChart`, `Navbar`, `Sidebar`
-- Hooks: `useProducts` for loading/pagination/CRUD
-- Utils: `normalizeProduct` for mapping backend DTOs to UI‑friendly shapes
+More detail on the frontend is in [`frontend/README.md`](frontend/README.md).
 
----
+## Architecture
 
-## Getting Started (Local)
-Requirements: Node.js 18+
+```
+React (Vite)  ──HTTP + JWT──▶  Spring Boot API  ──JPA──▶  PostgreSQL
+                               controller → service → repository
+```
+
+The backend follows a layered structure: `controller`, `service`, `repository`, `entity`, `dto`, `helper` (mappers), `exception` and `security` (JWT filter, security config).
+
+## API Endpoints
+
+| Method | Path | Description |
+|---|---|---|
+| POST | `/auth/register` | Create a user |
+| POST | `/auth/login` | Log in, returns a JWT |
+| GET | `/product?page=&size=&sort=` | Paginated product list |
+| GET | `/product/all-products` | All products |
+| GET | `/product/{id}` | Single product |
+| POST | `/product` | Create a product |
+| PUT | `/product/{id}` | Update a product |
+| DELETE | `/product/{id}` | Delete a product (ADMIN only) |
+| GET | `/product/all-stock` | Total stock |
+| GET | `/product/low-stock` | Products at or below ROP |
+| GET / POST | `/category` | List / create categories (create: ADMIN, MANAGER) |
+| GET | `/users?page=&size=` | List users (ADMIN, MANAGER) |
+| GET | `/users/{id}` | Get a user (ADMIN only) |
+| DELETE | `/users/{id}` | Delete a user (ADMIN only) |
+
+## Running Locally
+
+### 1. Database
+
+Create a PostgreSQL database:
+
+```sql
+CREATE DATABASE stokyonetimdb;
+```
+
+### 2. Backend
+
+Requirements: Java 17. Set the environment variables, then run:
 
 ```bash
+cd backend
+export DB_URL=jdbc:postgresql://localhost:5432/stokyonetimdb   # optional, this is the default
+export DB_USERNAME=your_db_user
+export DB_PASSWORD=your_db_password
+export JWT_SECRET=a_long_random_secret
+./mvnw spring-boot:run        # http://localhost:8081
+```
+
+Tables are created automatically (`ddl-auto=update`).
+
+> CORS currently allows only the Vercel domain. For local development, add `http://localhost:5173` to `allowedOriginPatterns` in `backend/src/main/java/com/floproje/StokYonetim/security/config/WebSecurityConfig.java`.
+
+### 3. Frontend
+
+Requirements: Node.js 18+.
+
+```bash
+cd frontend
+echo "VITE_API_URL=http://localhost:8081" > .env
 npm install
-npm run dev   # http://localhost:5173
+npm run dev                   # http://localhost:5173
 ```
-
-Environment variables (create `.env`):
-```bash
-VITE_API_URL=https://stokyonetim.xyz
-```
-
-Build and preview:
-```bash
-npm run build
-npm run preview
-```
-
----
-
-## Backend Integration
-- Base URL is provided via `VITE_API_URL` (e.g., `https://stokyonetim.xyz`).
-- Authentication is token‑based (JWT). On login, the token is saved to `localStorage` and added to every request as:
-  - `Authorization: Bearer <token>`
-  - `Authentication: Bearer <token>` (per backend request)
-- Automatic logout: on HTTP 401/403 or if the JWT is expired, the app clears the token and redirects to Login.
-
-### Main Endpoints
-- Auth: `POST /auth/register`, `POST /auth/login` (backend may return a raw JWT string)
-- Products:
-  - `GET /product?page=1&size=25` (server-side pagination for listing)
-  - `GET /product?page=1&size=1000` (load all for dashboard)
-  - `POST /product`, `GET /product/{id}`, `PUT /product/{id}`, `DELETE /product/{id}`
-  - `GET /product/all-stock`, `GET /product/low-stock`
-
-### Data Normalization
-`normalizeProduct` ensures types are consistent and converts `category` objects to a string (e.g., `{ name: "Sneaker" }` → `"Sneaker"`) for rendering and filtering.
-
----
-
-## Deployment (Vercel)
-Recommended settings:
-- Framework Preset: Vite
-- Root Directory: `./`
-- Build Command: `npm run build`
-- Output Directory: `dist`
-- Install Command: `npm install`
-- Environment Variables: `VITE_API_URL=https://stokyonetim.xyz`
-
-If you encounter “Failed to fetch” in production, the backend must allow CORS for your Vercel domain (see Troubleshooting).
-
----
-
-## Security & Roles
-- Delete action on the Products page is enabled only for admin users; non‑admins get an error.
-- Product IDs are hidden from the UI but used internally for API operations.
-
----
-
-## Troubleshooting
-- Failed to fetch / CORS:
-  - Ask backend to allow your origins.
-  - Allow methods: `GET, POST, PUT, PATCH, DELETE, OPTIONS` and headers: `Content-Type, Authorization, Authentication`.
-  - Alternatively, use Vercel rewrites as a temporary proxy if backend changes are not possible.
-- 401/403 after login:
-  - Ensure both headers are sent if required: `Authorization` and `Authentication`.
-  - Expired/invalid tokens trigger auto logout by design.
-- Category not found on product create:
-  - Send `category` as an object: `{ name: string }` and ensure the value matches backend categories.
-
----
-
